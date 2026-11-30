@@ -57,11 +57,23 @@ func Open(t testing.TB) *dynamo.Client {
 
 func New(t testing.TB) *Fixture {
 	t.Helper()
+	return newWithAttempts(t, "1")
+}
+
+// NewRetrying permits one SDK retry for tests of ordinary backend behavior.
+// Use New when a test needs to observe a single injected failure.
+func NewRetrying(t testing.TB) *Fixture {
+	t.Helper()
+	return newWithAttempts(t, "2")
+}
+
+func newWithAttempts(t testing.TB, attempts string) *Fixture {
+	t.Helper()
 	t.Setenv("AWS_ACCESS_KEY_ID", "local")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "local")
 	t.Setenv("AWS_SESSION_TOKEN", "")
 	t.Setenv("AWS_REGION", "us-east-1")
-	t.Setenv("AWS_MAX_ATTEMPTS", "1")
+	t.Setenv("AWS_MAX_ATTEMPTS", attempts)
 	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
 	f := &Fixture{rows: map[string]Item{}}
 	s := httptest.NewServer(http.HandlerFunc(f.serve))

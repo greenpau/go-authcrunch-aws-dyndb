@@ -124,7 +124,9 @@ func verifyRequiredRetirementLedger(t *testing.T, client *dynamo.Client) {
 	for i := range sessions {
 		sessions[i] = makeSession(fmt.Sprintf("family-%d", i), now, scope)
 		digests[i] = sessions[i].Current
-		requireError(t, view.Create(ctx, sessions[i], access), nil)
+		if err := view.Create(ctx, sessions[i], access); err != nil {
+			t.Fatalf("create initial family %d: %v", i, err)
+		}
 	}
 	replacement := makeSession("replacement", now, scope)
 	requireError(t, view.CreateReplacing(ctx, replacement, access, digests), nil)
@@ -169,7 +171,7 @@ func verifyRequiredRetirementLedger(t *testing.T, client *dynamo.Client) {
 }
 
 func TestRefreshSettingsRequireRetirementLedger(t *testing.T) {
-	verifyRequiredRetirementLedger(t, testunit.Open(t))
+	verifyRequiredRetirementLedger(t, testunit.NewRetrying(t).Client)
 }
 
 func TestDynamoLocalRefreshSettingsRequireRetirementLedger(t *testing.T) {

@@ -56,12 +56,12 @@ jobs:
         if: success() || steps.unit.outcome == 'failure'
         id: dynamodb
         run: |
-          docker run --detach --rm --name authcrunch-dynamodb-test \
+          docker run --detach --name authcrunch-dynamodb-test \
             --publish 127.0.0.1:8000:8000 \
             amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 \
             -jar DynamoDBLocal.jar -inMemory -sharedDb -disableTelemetry
           curl --fail --silent --show-error \
-            --retry 30 --retry-connrefused --retry-delay 1 --retry-max-time 45 --max-time 5 \
+            --retry 30 --retry-all-errors --retry-delay 1 --retry-max-time 45 --max-time 5 \
             --aws-sigv4 aws:amz:us-east-1:dynamodb --user local:local \
             --header 'Content-Type: application/x-amz-json-1.0' \
             --header 'X-Amz-Target: DynamoDB_20120810.ListTables' \
@@ -83,9 +83,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
-      - name: Stop DynamoDB Local
+      - name: Remove DynamoDB Local
         if: always()
+        env:
+          STARTUP_OUTCOME: ${{ steps.dynamodb.outcome }}
         run: |
           if docker container inspect authcrunch-dynamodb-test >/dev/null 2>&1; then
-            docker stop authcrunch-dynamodb-test
+            if [[ "$STARTUP_OUTCOME" == 'failure' ]]; then
+              docker logs authcrunch-dynamodb-test || true
+            fi
+            docker container rm --force authcrunch-dynamodb-test
           fi

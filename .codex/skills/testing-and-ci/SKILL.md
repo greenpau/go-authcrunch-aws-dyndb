@@ -12,6 +12,11 @@ adapters and command logic. The dedicated `internal/testdynamo` and
 coverage denominator. A synthetic DynamoDB service response lets unit tests
 exercise storage contracts without the DynamoDB Local process.
 
+Keep synthetic fault-injection tests on a single SDK attempt so they observe
+the scripted outcome. Bulk fixture tests that exercise normal behavior can
+opt in to one SDK retry with `testunit.NewRetrying`. Also exercise bulk
+refresh retirement against DynamoDB Local.
+
 Run `make test-e2e` with a numeric loopback `DYNAMODB_TEST_ENDPOINT` and
 synthetic AWS credentials `local` / `local`. It runs the full race-enabled
 suite, including actual DynamoDB Local and TLS journeys. `make ci-check` adds
@@ -35,3 +40,5 @@ outcomes. Record which validations ran and any cloud or host scope they omit.
 The local workflow and CI use a real DynamoDB Local process. Keep emulator
 downloads and reports under ignored paths, and never point tests at an AWS
 account. Use the user guide when changing reproducible run instructions.
+The CI readiness step retries signed loopback requests during container
+startup and prints the container logs if the probe fails.

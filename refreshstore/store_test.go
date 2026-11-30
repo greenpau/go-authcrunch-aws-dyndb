@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/greenpau/go-authcrunch-aws-dyndb/dynamo"
+	"github.com/greenpau/go-authcrunch-aws-dyndb/internal/testdynamo"
 	"github.com/greenpau/go-authcrunch-aws-dyndb/internal/testunit"
 	tokenrefresh "github.com/greenpau/go-authcrunch/pkg/authn/token_refresh"
 )
@@ -435,24 +436,40 @@ func TestRefreshReadsFailClosedAcrossSnapshotChanges(t *testing.T) {
 }
 
 func TestRefreshFullRetirementCleansInBoundedBatches(t *testing.T) {
-	s, at := newFixture(t, maxPrevious+1, 1)
+	verifyFullRetirementCleansInBoundedBatches(t, testunit.NewRetrying(t).Client)
+}
+
+func TestDynamoLocalRefreshFullRetirementCleansInBoundedBatches(t *testing.T) {
+	verifyFullRetirementCleansInBoundedBatches(t, testdynamo.Open(t))
+}
+
+func verifyFullRetirementCleansInBoundedBatches(t *testing.T, client *dynamo.Client) {
+	t.Helper()
 	ctx := t.Context()
+	config := &Config{Name: "full-retirement", DynamoDB: client.Config(), MaxSessions: maxPrevious + 1, MaxRotations: 1}
+	s, err := NewWithClient(ctx, config, client)
+	requireError(t, err, nil)
+	t.Cleanup(func() { _ = s.Close() })
+	now := time.Now()
+	access := now.Add(time.Minute).Unix()
 	sessions := make([]tokenrefresh.Session, maxPrevious+1)
 	digests := make([][32]byte, maxPrevious)
 	for i := range sessions {
-		sessions[i] = makeSession(fmt.Sprint("family", i), *at, tokenrefresh.Generation{})
-		requireError(t, s.Create(ctx, sessions[i], at.Add(time.Minute).Unix()), nil)
+		sessions[i] = makeSession(fmt.Sprint("family", i), now, tokenrefresh.Generation{})
+		if err := s.Create(ctx, sessions[i], access); err != nil {
+			t.Fatalf("create initial family %d: %v", i, err)
+		}
 		if i < maxPrevious {
 			digests[i] = sessions[i].Current
 		}
 	}
-	large := makeSession("replacement", *at, tokenrefresh.Generation{})
-	requireError(t, s.CreateReplacing(ctx, large, at.Add(time.Minute).Unix(), digests), nil)
+	large := makeSession("replacement", now, tokenrefresh.Generation{})
+	requireError(t, s.CreateReplacing(ctx, large, access, digests), nil)
 	requireError(t, s.Revoke(ctx, large.Current, large.Binding), nil)
 	for _, value := range sessions[:maxPrevious] {
 		requireError(t, s.ValidateSession(ctx, value.ID, value.Binding), tokenrefresh.ErrInvalid)
 	}
-	requireError(t, s.Create(ctx, makeSession("further", *at, tokenrefresh.Generation{}), at.Add(time.Minute).Unix()), nil)
+	requireError(t, s.Create(ctx, makeSession("further", now, tokenrefresh.Generation{}), access), nil)
 }
 
 func TestRefreshOpeningFaults(t *testing.T) {
