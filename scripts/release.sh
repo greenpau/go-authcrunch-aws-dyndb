@@ -86,6 +86,16 @@ if [[ "$mode" == verify ]]; then
     git merge-base --is-ancestor "$commit" "$remote_main" || fail "$tag is outside origin/main"
     check_module_graph
     git diff --quiet HEAD -- go.mod go.sum || fail 'module manifests differ from the tagged commit'
+    # Checkout can leave the local event tag pointing directly to the commit.
+    # Restore only the remote annotation that GoReleaser needs for this release.
+    tag_ref="refs/tags/$tag"
+    remote_object=$(awk -v ref="$tag_ref" '$2 == ref {print $1}' <<< "$refs")
+    if [[ "$(git rev-parse --verify --quiet "$tag_ref^{tag}" || true)" != "$remote_object" ]]; then
+        git fetch --no-tags --no-recurse-submodules --no-write-fetch-head --refmap= -- \
+            "$release_remote" "+$tag_ref:$tag_ref"
+    fi
+    [[ "$(git rev-parse --verify --quiet "$tag_ref^{tag}")" == "$remote_object" ]] ||
+        fail "$tag annotation changed during verification"
     printf 'Verified %s at %s\n' "$tag" "$commit"
     exit 0
 fi

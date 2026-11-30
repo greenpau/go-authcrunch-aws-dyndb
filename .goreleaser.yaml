@@ -1,0 +1,40 @@
+version: 2
+project_name: go-authcrunch-aws-dyndb
+
+release:
+  github:
+    owner: greenpau
+    name: go-authcrunch-aws-dyndb
+  draft: false
+  prerelease: auto
+  target_commitish: "{{ .FullCommit }}"
+  use_existing_draft: true
+  replace_existing_artifacts: true
+
+builds:
+  - skip: true
+
+source:
+  enabled: true
+  format: tar.gz
+  name_template: "{{ .ProjectName }}_{{ .Version }}_source"
+  prefix_template: "{{ .ProjectName }}-{{ .Version }}/"
+
+checksum:
+  name_template: "{{.ProjectName}}_{{.Version}}_SHA256SUMS"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^docs?:'
+      - '^readme:'
+      - '^tests?:'
+      - '^github:'
+      - '^ops:'
+      - '^misc:'
+      - '^upgrade'
+      - '^update'
+      - '^github'
+      - '^release'
+      - 'signed the CLA'

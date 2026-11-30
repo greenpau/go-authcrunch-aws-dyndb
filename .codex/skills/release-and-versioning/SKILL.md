@@ -66,14 +66,24 @@ empty lock directory printed by the failure.
 
 The push-tag workflow calls the ordinary CI workflow with the event commit.
 Release verification requires a clean checkout, the exact remote annotated
-tag, matching `VERSION`, and ancestry from `origin/main`. The reusable quality
-job uploads unit and E2E evidence. A separate job then rechecks the tag and creates a
-GitHub source release with generated notes. Publication uses a job-scoped
-`contents: write` token and treats an existing matching published release as
-success. The Go module tag is available as soon as Git accepts the atomic push.
+tag, matching `VERSION`, and ancestry from `origin/main`. Restore only the
+runner's exact annotated tag when checkout left a lightweight local ref.
+The reusable quality job checks the pinned GoReleaser configuration and
+uploads unit and E2E evidence. A separate job rechecks the remote tag and
+passes the event's exact tag to GoReleaser with job-scoped `contents: write`.
+
+Use the same immutable GoReleaser action and binary version as AuthCrunch.
+`.goreleaser.yaml` packages the tagged source, SHA-256 checksums, and Git
+release notes. GoReleaser completes uploads before publishing its draft.
+An exact draft can reuse its managed asset names after an interrupted run.
+Skip publication on rerun only when the exact stable release already has both
+uploaded assets. The Go module tag is available when Git accepts the push.
 
 Run `make test-release` for disposable worktrees and bare Git remotes. The
-initial-release fixture also qualifies the current repository `VERSION`. Run
+initial-release fixture also qualifies the current repository `VERSION`. With
+the pinned GoReleaser executable on `PATH`, the fixture checks the exact-tag
+source archive and checksum without GitHub credentials. Keep the release tool
+out of the module dependency graph. Run
 `make ci-check` for that fixture suite plus vet, the unit gate, and DynamoDB
 Local E2E tests. Use isolated module fixtures to qualify a pre-publication
 dependency. Release tests do not connect to GitHub to publish anything.

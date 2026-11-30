@@ -22,6 +22,10 @@ suite, including actual DynamoDB Local and TLS journeys. `make ci-check` adds
 version validation, `make test-release`, and `go vet` before both test runs. The unit gate only
 uses the unit profile.
 
+CI checks `.goreleaser.yaml` with the pinned release executable. Use that
+executable on `PATH` when running `make test-release` locally to exercise the
+tagged source archive and its checksum in a disposable Git repository.
+
 GitHub Actions uploads the two tested evidence bundles independently, including
 coherent reports from failed tests or a missed coverage target. Find them
 locally in `.coverage/unit` and `.coverage/e2e`. Start with `index.html`,
@@ -38,6 +42,7 @@ outcomes. Record which validations ran and any cloud or host scope they omit.
 
 The local workflow and CI use a real DynamoDB Local process. Keep emulator
 downloads and reports under ignored paths, and never point tests at an AWS
-account. Use the user guide when changing reproducible run instructions.
+account. Use the [developer guide](../../../DEVELOPER.md) when changing
+reproducible test or release instructions.
 The CI readiness step retries signed loopback requests during container
 startup and prints the container logs if the probe fails.

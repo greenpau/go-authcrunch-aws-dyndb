@@ -36,6 +36,14 @@ jobs:
       - name: Verify the annotated release tag
         if: github.ref_type == 'tag'
         run: make release-verify
+      - name: Install pinned GoReleaser
+        uses: goreleaser/goreleaser-action@9c156ee8a17a598857849441385a2041ef570552 # v6.3.0
+        with:
+          distribution: goreleaser
+          version: v2.18.1
+          install-only: true
+      - name: Check GoReleaser configuration
+        run: goreleaser check
       - name: Release automation tests
         run: make test-release
       - name: Vet

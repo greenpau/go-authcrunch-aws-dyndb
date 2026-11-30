@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,19 +34,22 @@ jobs:
           cache-dependency-path: go.sum
       - name: Verify the remote annotated tag again
         run: make release-verify
-      - name: Publish the GitHub source release
+      - name: Check for a completed release
+        id: publication
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if existing=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --json tagName,isDraft,isPrerelease --jq '[.tagName, .isDraft, .isPrerelease] | join(" ")'); then
-            if [[ "$existing" != "$GITHUB_REF_NAME false false" ]]; then
-              printf 'Existing release is not the expected published release\n' >&2
-              exit 1
-            fi
-            printf 'Release %s is already published\n' "$GITHUB_REF_NAME"
-          else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
-          fi
+          published=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            python3 scripts/release_publication.py "${GITHUB_REPOSITORY##*/}" "$GITHUB_REF_NAME")
+          printf 'published=%s\n' "$published" >> "$GITHUB_OUTPUT"
+      - name: Publish the GitHub source release
+        if: steps.publication.outputs.published != 'true'
+        uses: goreleaser/goreleaser-action@9c156ee8a17a598857849441385a2041ef570552 # v6.3.0
+        with:
+          distribution: goreleaser
+          version: v2.18.1
+          args: release --clean --timeout 5m
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}

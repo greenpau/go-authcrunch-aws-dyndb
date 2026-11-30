@@ -13,4 +13,5 @@ Use [testing-and-ci](.codex/skills/testing-and-ci/SKILL.md) to validate changes 
 The upstream source and engineering guidance are pinned to AuthCrunch
 `v1.6.0` (commit `65130696c48c1d1feeef5a5aa86e5933127c7cd1`). Resolve any
 linked upstream references in that repository and revision. Use [the user
-guide](USER_GUIDE.md) for operator workflows and deployment.
+guide](USER_GUIDE.md) for operator workflows and deployment. Use [the developer
+guide](DEVELOPER.md) for local development, CI and release instructions.

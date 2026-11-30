@@ -1,15 +1,53 @@
-"""Exercise the real release targets against disposable local Git remotes."""
+"""Exercise release commands and packaging against disposable Git remotes."""
 
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
 import shlex
 import shutil
 import subprocess
+import sys
+import tarfile
 import tempfile
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1]
+PROJECT = (SOURCE / "go.mod").read_text().splitlines()[0].split("/")[-1]
+
+
+class ReleasePublicationTests(unittest.TestCase):
+    def test_publication_state(self):
+        tag = "v1.1.0"
+        assets = [
+            {"name": f"{PROJECT}_1.1.0_{suffix}", "state": "uploaded", "size": 100}
+            for suffix in ("source.tar.gz", "SHA256SUMS")
+        ]
+        published = dict(tag_name=tag, name=tag, prerelease=False, draft=False, assets=assets)
+        cases = [
+            ("no release", [], "false"),
+            ("complete release", [[published | {"immutable": True}]], "true"),
+            ("draft recovery", [[published | {"draft": True, "assets": assets[:1]}]], "false"),
+            ("incomplete published release", [[published | {"assets": assets[:1]}]], None),
+            ("zero-byte upload", [[published | {"assets": [assets[0], assets[1] | {"size": 0}]}]], None),
+            ("unexpected draft title", [[published | {"draft": True, "name": "custom"}]], None),
+            ("prerelease", [[published | {"prerelease": True}]], None),
+            ("unrelated published title", [[published | {"tag_name": "v1.2.0"}]], "false"),
+            ("conflicting draft across pages", [[published], [published | {"tag_name": "v1.2.0", "draft": True}]], None),
+        ]
+        for name, pages, expected in cases:
+            with self.subTest(name=name):
+                result = subprocess.run(
+                    [sys.executable, SOURCE / "scripts/release_publication.py", PROJECT, tag],
+                    input=json.dumps(pages), text=True, capture_output=True, timeout=10,
+                )
+                if expected is None:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), expected)
 
 
 class ReleaseTests(unittest.TestCase):
@@ -122,6 +160,45 @@ tool github.com/greenpau/versioned/cmd/versioned
         tag = f"v{version.strip()}"
         self.assertIn(f"Pushed {tag}", self.make("initial-release"))
         self.assert_release(tag)
+
+    def test_release_verification_restores_only_the_event_annotation(self):
+        self.make("initial-release")
+        tag_ref = "refs/tags/v0.1.0"
+        annotation = self.git("rev-parse", tag_ref)
+        self.git("tag", "alternate")
+        self.git("update-ref", tag_ref, self.baseline)
+        self.assertEqual(self.git("cat-file", "-t", tag_ref), "commit")
+        self.validate("v0.1.0")
+        self.assertEqual(self.git("rev-parse", tag_ref), annotation)
+        self.assertEqual(self.git("rev-parse", "refs/tags/alternate"), self.baseline)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.baseline)
+
+    def test_goreleaser_packages_exact_tag_source(self):
+        if shutil.which("goreleaser", path=self.env.get("PATH")) is None:
+            self.skipTest("GoReleaser is installed by the pinned CI action")
+        shutil.copyfile(SOURCE / ".goreleaser.yaml", self.repo / ".goreleaser.yaml")
+        self.put(".gitignore", "/tmp/\n/dist/\n")
+        self.put("source.txt", "Exact tagged source\n")
+        self.commit("Add source package fixture")
+        self.make("initial-release")
+        self.git("tag", "-a", "v9.9.9", "-m", "Keep this competing tag local")
+
+        self.run_process(
+            "goreleaser", "release", "--clean", "--skip=publish", "--timeout", "1m",
+            environment={"GORELEASER_CURRENT_TAG": "v0.1.0", "GITHUB_TOKEN": "", "GH_TOKEN": ""},
+        )
+        dist = self.repo / "dist"
+        archive = dist / f"{PROJECT}_0.1.0_source.tar.gz"
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        (checksum,) = (dist / f"{PROJECT}_0.1.0_SHA256SUMS").read_text().splitlines()
+        self.assertEqual(checksum.split(), [digest, archive.name])
+        with tarfile.open(archive) as package:
+            with package.extractfile(f"{PROJECT}-0.1.0/source.txt") as source:
+                self.assertEqual(source.read(), b"Exact tagged source\n")
+            with package.extractfile(f"{PROJECT}-0.1.0/VERSION") as version:
+                self.assertEqual(version.read(), b"0.1.0\n")
+        self.assertEqual(self.remote_git("tag", "--list"), "v0.1.0")
+        self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_initial_patch_minor_and_exact_refs(self):
         self.assertIn("0.1.0", self.make("release-git-check"))

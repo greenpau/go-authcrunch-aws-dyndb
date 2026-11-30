@@ -2,4 +2,5 @@
 /coverage.out
 /.coverage/
 /bin/
+/dist/
 .DS_Store
