@@ -1,6 +1,6 @@
 # AuthCrunch on DynamoDB
 
-This module provides eight Go backends for AuthCrunch 1.6.0. Use the Go APIs in
+This module provides Go backends for AuthCrunch. Use the Go APIs in
 an embedding application. For Caddyfile and native JSON configuration, build
 Caddy with the [Caddy Security DynamoDB companion](https://github.com/greenpau/caddy-security-aws-dyndb).
 
@@ -14,10 +14,9 @@ Caddy with the [Caddy Security DynamoDB companion](https://github.com/greenpau/c
 | [`messaging`](messaging) | Durable outgoing messages and delivery leases | `messaging.Config.AddProvider` plus a caller-owned worker |
 | [`registration`](registration) | Pending and spent email-confirmation enrollments | `Config.ExternalUserRegistries` and `ServerOptions.UserRegistries`, or `Portal.AddUserRegistry` |
 | [`refreshstore`](refreshstore) | Refresh-token families, spent digests and generation state | `Config.ExternalRefreshStores` and `ServerOptions.RefreshStores`, or the standalone refresh engine |
+| [`documentsstore`](documentsstore) | File Vault metadata in DynamoDB and encrypted chunks in private S3 | A named `ServerOptions.DocumentsFactories` entry, or `PortalParameters.DocumentsFactory` |
 
-AuthCrunch's File Vault currently opens a concrete SQLite store. Its portal APIs
-have no external storage binding. Upstream Caddy Security also reserves its
-built-in ticket attachment wiring and its named SMTP delivery worker for
+Upstream Caddy Security reserves its built-in ticket attachment wiring and its named SMTP delivery worker for
 bundled modules. Use explicit Go root bindings for ticket attachment and a
 DynamoDB delivery worker for outbox delivery. The [Caddy companion guide](https://github.com/greenpau/caddy-security-aws-dyndb/blob/main/USER_GUIDE.md)
 covers the available Caddy integration.
@@ -72,7 +71,7 @@ and SMTP passwords out of versioned configuration. Set `region` in plugin
 configuration or supply it through `AWS_REGION` or an AWS profile. [AWS SDK for
 Go configuration](https://docs.aws.amazon.com/sdk-for-go/v2/developer-guide/configure-gosdk.html)
 
-The following policy grants the data plane used by all eight backends in the
+The following policy grants the data plane used by the DynamoDB backends in the
 specified table. Under a read-only secrets consumer role, use
 `DescribeTable` and `GetItem` only. Grant provisioning or mutation permissions
 to the processes that actually perform those operations. Replace the example
@@ -112,15 +111,9 @@ login transactions, and refresh families. [DynamoDB encryption at rest](https://
 
 ## Configure a Go application
 
-From your application's module directory, point Go at a sibling checkout while
-developing against unpublished source.
-
-```sh
-go mod edit -require=github.com/greenpau/go-authcrunch-aws-dyndb@v0.0.0
-go mod edit -replace=github.com/greenpau/go-authcrunch-aws-dyndb=../go-authcrunch-aws-dyndb
-# Add your imports before resolving dependencies.
-go mod tidy
-```
+Import the backend packages your application uses and run `go mod tidy` to
+resolve them. The File Vault backend uses the Documents factory contract in
+AuthCrunch v1.7.1.
 
 A shared connection configuration carries these settings.
 
@@ -153,6 +146,84 @@ Use the constructor in the table below for each package's specific fields.
 | `messaging/parser` | `NewDynamoDBMessagingConfigFromDirectives` | `name` |
 | `registration/parser` | `NewDynamoDBRegistrationConfigFromDirectives` | `name`, `identity_store`, `realm`, `email_provider`, `public_origin`, optional `base_path` |
 | `refreshstore/parser` | `NewDynamoDBRefreshStorageConfigFromDirectives` | `name`, optional `max_sessions`, `max_rotations` |
+| `documentsstore/parser` | `NewDynamoDBDocumentsStoreConfigFromDirectives` | `name`, `s3_bucket`, optional `s3_prefix`, `s3_region`, `s3_timeout`, `s3_endpoint`, `s3_expected_bucket_owner` |
+
+### File Vault with DynamoDB and S3
+
+Create an AWS S3 general-purpose bucket with Block Public Access and private
+ownership. Dedicate an object prefix to File Vault. Qualify the runtime role
+in the bucket owner's AWS account for versioning checks. In the IAM policy,
+use the bucket ARN for `s3:ListBucket` and `s3:GetBucketVersioning` and the
+prefix ARN (`arn:aws:s3:::YOUR_BUCKET/YOUR_PREFIX/*`) for `s3:PutObject` and
+`s3:GetObject`. For versioned or versioning-suspended buckets, also give the
+runtime `s3:ListBucketVersions` on the bucket and `s3:GetObjectVersion` and
+`s3:DeleteObjectVersion` on the prefix. If the bucket uses SSE-KMS, grant the
+runtime `kms:GenerateDataKey` and `kms:Decrypt` on the encryption key.
+If you enforce conditional writes in a bucket policy, allow both
+`If-None-Match` for creation and `If-Match` for retirement.
+[S3 IAM actions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-with-s3-policy-actions.html)
+
+DynamoDB stores the vault ID, immutable account bindings, quotas, encrypted
+manifests, key envelopes, access grants, and chunk checksums. S3 stores the
+encrypted chunks. All access still goes through the authenticated File Vault
+API. Use the same table, namespace, configured store name, portal, HTTPS
+origin, mount, quota settings, and S3 location on each replica. Use a distinct
+named store for each portal. The durable binding includes quota and upload
+expiration settings, so changing them requires a coordinated migration. The
+S3 region defaults to the SDK's region and the prefix to `authcrunch-documents`.
+S3 calls default to `10s`; custom endpoints must support the S3 conditional
+writes and checksum operations. Use trusted HTTPS, or numeric loopback HTTP
+for local testing. Supply `ExpectedBucketOwner` for an AWS deployment.
+
+Deleting a file or resetting a vault revokes access and releases quota in
+DynamoDB immediately. A background worker processes expired uploads and
+retirement jobs with bounded batches. In S3 it replaces the ciphertext with
+a zero-byte marker and removes older ciphertext versions. The current marker
+blocks delayed retries. Exempt this prefix from lifecycle expiration and
+external mutation, including rules that remove live objects or current
+retirement markers. Drain replicas before changing bucket versioning mode.
+When enabling versioning for the first time, AWS recommends waiting 15 minutes
+before resuming writes. [S3 versioning](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html)
+Use a bucket without MFA Delete or retention rules that prevent cleanup.
+Back up the table and bucket as one deployment. A restore must preserve the
+matching portal binding, ciphertext versions and revocation state. To switch
+an existing SQLite vault, first export files in the client, then set up and
+import them into the new vault, including any sharing arrangements.
+
+Set `API.DocumentsEnabled` on the portal and name the factory in its
+`documents.Config`. Set the realm to one with transactional identity
+revalidation, such as a local, SQLite, or DynamoDB identity store.
+
+```go
+vaultFactory, err := (documentsstore.Config{
+    Name: "staff-vault",
+    DynamoDB: dynamo.Config{Table: "authcrunch-prod", Region: "us-east-1"},
+    S3: documentsstore.S3Config{
+        Bucket: "example-private-vault",
+        Region: "us-east-1",
+        Prefix: "staff",
+        ExpectedBucketOwner: "123456789012",
+    },
+}).Factory()
+if err != nil {
+    return err
+}
+if err := portal.ConfigureDocumentsAPI(&authn.DocumentsAPIConfig{
+    Enabled: true,
+    Storage: &documents.Config{
+        Store: "staff-vault", PublicOrigin: "https://auth.example.com",
+        BasePath: "/auth", Realms: []string{"staff"},
+    },
+}); err != nil {
+    return err
+}
+options.DocumentsFactories = map[string]documents.Factory{"staff-vault": vaultFactory}
+```
+
+`portal` and `options` in this example are the existing portal configuration
+and `authcrunch.ServerOptions`. The server opens the selected factory after
+identity configuration is verified, and the portal owns the resulting handle.
+Standalone portals can pass the same factory as `PortalParameters.DocumentsFactory`.
 
 ### Password identities and API keys
 

@@ -5,7 +5,7 @@ description: Maintain this module's public Go APIs, typed config and parser cont
 
 # Coding Directives
 
-Read the [AuthCrunch coding contracts](https://github.com/greenpau/go-authcrunch/blob/65130696c48c1d1feeef5a5aa86e5933127c7cd1/.codex/skills/coding-directives/SKILL.md)
+Read the [AuthCrunch coding contracts](https://github.com/greenpau/go-authcrunch/blob/b458c95cc4a7f5d10228755b906ee0ae630b76a0/.codex/skills/coding-directives/SKILL.md)
 at the pinned upstream revision. Apply applicable API, security, and test
 conventions here. Use [configuration parsers](references/configuration-parsers.md)
 for the local grammar and validation boundary.

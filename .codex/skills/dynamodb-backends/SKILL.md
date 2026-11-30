@@ -50,6 +50,7 @@ records concurrently.
 | Package | Contract to preserve |
 | --- | --- |
 | `credentials` | Digest-only API-key storage, realm and expiry check on every authorization |
+| `documentsstore` | Immutable File Vault ownership, transactional quotas and access, verified S3 chunks and durable retirement |
 | `identitystore` | Immutable account ID and credential revision, uniqueness indexes, password-only portal/profile proof and serialized refresh callbacks |
 | `messaging` | FIFO claims, bounded capacity, expiring ownership leases and explicit acknowledgement after delivery |
 | `oauthlogin` | Exact callback and browser binding, single claim, exact-claim completion and namespace isolation |
@@ -57,6 +58,9 @@ records concurrently.
 | `registration` | Bounded immutable registration history, durable wrong-code attempts and idempotent account provisioning recovery |
 | `secrets` | Bounded typed JSON, safe lookup metadata and explicit consumer reload for adoption |
 | `ticket` | Trusted issuance and one browser-bound HTTPS callback, with attachment owned by the consumer |
+
+Use [File Vault persistence](references/file-vault.md) to change the
+DynamoDB/S3 boundary, uploads, key epochs, cleanup, or cross-service tests.
 
 API-key revocation shares one configured DynamoDB timeout across the key
 lookup and conditional deletion.
@@ -113,5 +117,5 @@ same checks before their values are returned.
 Use the [operator guide](../../../USER_GUIDE.md) for table setup and category
 configuration. The scope owners should preserve published names and durable
 payload semantics. SQLite files require an explicit migration and review of
-credential lifecycle. The upstream Documents portal constructs its own SQLite
-store and exposes no alternative storage contract in v1.6.0.
+credential lifecycle. AuthCrunch v1.7.1 opens File Vault through the
+configured Documents backend factory.

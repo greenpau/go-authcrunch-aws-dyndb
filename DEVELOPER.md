@@ -13,6 +13,28 @@ make test-tools
 make test-unit
 ```
 
+### Test unreleased changes together
+
+The released AuthCrunch v1.7.1 dependency provides the File Vault storage
+contract. When changing it alongside this backend, use an ignored Go workspace.
+
+```sh
+mkdir -p tmp/file-vault
+(
+  cd tmp/file-vault
+  GOWORK=off go work init ../.. ../../../go-authcrunch
+)
+export GOWORK="$PWD/tmp/file-vault/go.work"
+make version-check test-tools test-unit
+```
+
+For an embedding application under development, add it to that workspace
+with `go work use /path/to/application`. Before publishing the backend, update
+its AuthCrunch pin and checksums and run the tests with `GOWORK=off` to validate
+the released dependency.
+
+### Test with DynamoDB Local
+
 For the same DynamoDB Local version used by CI, run the official image on
 loopback. The in-memory database is discarded when the container stops.
 [Running DynamoDB Local](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.DownloadingAndRunning.html)
@@ -37,6 +59,8 @@ env -u AWS_SESSION_TOKEN -u AWS_PROFILE \
 ```
 
 The end-to-end tests qualify application boundaries with DynamoDB Local.
+File Vault tests also use a signed S3 HTTP fixture for conditional writes,
+checksums and object versions. Running the suite requires no AWS account.
 
 `make test-unit` uses the pinned `tested` tool and requires weighted Go
 statement coverage above 95% across production packages. It unsets

@@ -2,8 +2,9 @@
 
 Go backends for AuthCrunch API keys, password identities, browser-bound login
 tickets, upstream OAuth login transactions, secret records, SMTP outboxes,
-email-confirmed registration, and refresh-token families. The backends use the
-AWS SDK for Go v2 and can share a regional DynamoDB table.
+email-confirmed registration, refresh-token families, and encrypted File Vault.
+The backends use the AWS SDK for Go v2 and can share a regional DynamoDB table.
+File Vault keeps ciphertext chunks in private S3.
 
 - [User guide](USER_GUIDE.md) for table setup, IAM, and Go integration.
 - [Developer guide](DEVELOPER.md) for testing, CI, and releases.

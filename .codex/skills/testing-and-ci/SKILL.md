@@ -14,7 +14,10 @@ exercise storage contracts without the DynamoDB Local process.
 
 The synthetic service uses one SDK attempt so fault-injection tests observe
 the scripted outcome. Exercise bulk refresh retirement against both the
-fixture and DynamoDB Local.
+fixture and DynamoDB Local. Exercise File Vault revision and quota handling
+against DynamoDB Local and S3 conditional requests and checksums through the
+SDK against a signed HTTP fixture. The Caddy companion tests both together
+over a real portal TLS connection.
 
 Run `make test-e2e` with a numeric loopback `DYNAMODB_TEST_ENDPOINT` and
 synthetic AWS credentials `local` / `local`. It runs the full race-enabled

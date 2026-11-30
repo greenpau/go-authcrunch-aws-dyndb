@@ -11,7 +11,7 @@ Use [release-and-versioning](.codex/skills/release-and-versioning/SKILL.md) to v
 Use [testing-and-ci](.codex/skills/testing-and-ci/SKILL.md) to validate changes locally and in CI.
 
 The upstream source and engineering guidance are pinned to AuthCrunch
-`v1.6.0` (commit `65130696c48c1d1feeef5a5aa86e5933127c7cd1`). Resolve any
+`v1.7.1` (commit `b458c95cc4a7f5d10228755b906ee0ae630b76a0`). Resolve any
 linked upstream references in that repository and revision. Use [the user
 guide](USER_GUIDE.md) for operator workflows and deployment. Use [the developer
 guide](DEVELOPER.md) for local development, CI and release instructions.
