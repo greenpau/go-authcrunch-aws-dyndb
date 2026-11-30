@@ -1,0 +1,91 @@
+name: Test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: go.sum
+      - name: Version and artifact identity
+        id: identity
+        shell: bash
+        run: |
+          version=$(make --no-print-directory version-check)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            printf 'Tag must match VERSION (v%s)\n' "$version" >&2
+            exit 1
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Verify the annotated release tag
+        if: github.ref_type == 'tag'
+        run: make release-verify
+      - name: Release automation tests
+        run: make test-release
+      - name: Vet
+        run: go vet -mod=readonly ./...
+      - name: Unit tests and coverage gate
+        id: unit
+        run: make test-unit
+      - name: Upload unit coverage and test evidence
+        if: always() && steps.unit.outcome != 'skipped' && steps.identity.outcome == 'success'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: ${{ github.event.repository.name }}-unit-v${{ steps.identity.outputs.version }}-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: .coverage/unit/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+      - name: Start DynamoDB Local
+        if: success() || steps.unit.outcome == 'failure'
+        id: dynamodb
+        run: |
+          docker run --detach --rm --name authcrunch-dynamodb-test \
+            --publish 127.0.0.1:8000:8000 \
+            amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 \
+            -jar DynamoDBLocal.jar -inMemory -sharedDb -disableTelemetry
+          curl --fail --silent --show-error \
+            --retry 30 --retry-connrefused --retry-delay 1 --retry-max-time 45 --max-time 5 \
+            --aws-sigv4 aws:amz:us-east-1:dynamodb --user local:local \
+            --header 'Content-Type: application/x-amz-json-1.0' \
+            --header 'X-Amz-Target: DynamoDB_20120810.ListTables' \
+            --data '{}' http://127.0.0.1:8000 > /dev/null
+      - name: DynamoDB Local end-to-end tests
+        if: steps.dynamodb.outcome == 'success' && !cancelled()
+        id: e2e
+        env:
+          AWS_ACCESS_KEY_ID: local
+          AWS_SECRET_ACCESS_KEY: local
+          DYNAMODB_TEST_ENDPOINT: http://127.0.0.1:8000
+        run: make test-e2e
+      - name: Upload DynamoDB Local coverage and test evidence
+        if: always() && steps.e2e.outcome != 'skipped' && steps.identity.outcome == 'success'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: ${{ github.event.repository.name }}-e2e-v${{ steps.identity.outputs.version }}-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: .coverage/e2e/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+      - name: Stop DynamoDB Local
+        if: always()
+        run: |
+          if docker container inspect authcrunch-dynamodb-test >/dev/null 2>&1; then
+            docker stop authcrunch-dynamodb-test
+          fi

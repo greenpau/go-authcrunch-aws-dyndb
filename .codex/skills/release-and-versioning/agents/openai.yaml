@@ -1,0 +1,4 @@
+interface:
+  display_name: "Release and Versioning"
+  short_description: "Help with Release and Versioning tasks"
+  default_prompt: "Use $release-and-versioning to qualify compatible DynamoDB module versions."

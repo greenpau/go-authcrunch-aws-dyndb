@@ -1,0 +1,16 @@
+# Repository Guidelines
+
+This module supplies AWS DynamoDB backends for AuthCrunch. Compiled Caddy
+module registration and host composition live in the separate Caddy companion.
+
+Use [skill-authoring](.codex/skills/skill-authoring/SKILL.md) to create, route, or validate repository skills.
+Use [source-code-management](.codex/skills/source-code-management/SKILL.md) to write or review commit messages.
+Use [plugin-development](.codex/skills/plugin-development/SKILL.md) to choose backend boundaries, implement storage, or verify AuthCrunch integration.
+Use [coding-directives](.codex/skills/coding-directives/SKILL.md) to maintain public Go APIs, typed configuration, parsers, and security behavior.
+Use [release-and-versioning](.codex/skills/release-and-versioning/SKILL.md) to validate module versions and coordinate a requested release.
+Use [testing-and-ci](.codex/skills/testing-and-ci/SKILL.md) to validate changes locally and in CI.
+
+The upstream source and engineering guidance are pinned to AuthCrunch
+`v1.6.0` (commit `65130696c48c1d1feeef5a5aa86e5933127c7cd1`). Resolve any
+linked upstream references in that repository and revision. Use [the user
+guide](USER_GUIDE.md) for operator workflows and deployment.

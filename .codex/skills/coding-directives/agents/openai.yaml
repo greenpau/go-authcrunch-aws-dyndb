@@ -1,0 +1,4 @@
+interface:
+  display_name: "Coding Directives"
+  short_description: "Help with Coding Directives tasks"
+  default_prompt: "Use $coding-directives to apply the repository workflow."

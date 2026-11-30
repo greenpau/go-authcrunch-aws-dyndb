@@ -1,2 +1,17 @@
-# go-authcrunch-aws-dyndb
-AuthCrunch Plugins for AWS DynamoDB Integration
+# AuthCrunch plugins for AWS DynamoDB
+
+Go backends for AuthCrunch API keys, password identities, browser-bound login
+tickets, upstream OAuth login transactions, secret records, SMTP outboxes,
+email-confirmed registration, and refresh-token families. The backends use the
+AWS SDK for Go v2 and can share a regional DynamoDB table.
+
+- [User guide](USER_GUIDE.md) for table setup, IAM, Go integration, and tests.
+- [Caddy Security companion](https://github.com/greenpau/caddy-security-aws-dyndb)
+  for Caddyfile and native Caddy configuration.
+
+Requires Go 1.26 or later. This project is licensed under the [Apache License
+2.0](LICENSE).
+
+Use `make version-check` to verify the planned module version and
+`make test-unit` to run the pinned `tested` coverage gate. The user guide
+shows how to run the DynamoDB Local suite and read both reports.

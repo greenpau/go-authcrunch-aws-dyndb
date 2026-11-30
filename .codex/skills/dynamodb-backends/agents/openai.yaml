@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dynamodb Backends"
+  short_description: "Help with Dynamodb Backends tasks"
+  default_prompt: "Use $dynamodb-backends to apply the repository workflow."

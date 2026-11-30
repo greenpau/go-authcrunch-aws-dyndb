@@ -1,0 +1,4 @@
+interface:
+  display_name: "Testing and CI"
+  short_description: "Help with Testing and CI tasks"
+  default_prompt: "Use $testing-and-ci to apply the repository workflow."
