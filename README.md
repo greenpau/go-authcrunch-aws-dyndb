@@ -16,3 +16,7 @@ Requires Go 1.26 or later. This project is licensed under the [Apache License
 Use `make version-check` to verify the planned module version and
 `make test-unit` to run the pinned `tested` coverage gate. The developer guide
 shows how to run the DynamoDB Local suite and read both reports.
+
+## Reporting issues
+
+Submit issues for this project in the [Caddy Security issue tracker](https://github.com/greenpau/caddy-security/issues).
