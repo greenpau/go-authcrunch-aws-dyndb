@@ -171,7 +171,7 @@ func verifyRequiredRetirementLedger(t *testing.T, client *dynamo.Client) {
 }
 
 func TestRefreshSettingsRequireRetirementLedger(t *testing.T) {
-	verifyRequiredRetirementLedger(t, testunit.NewRetrying(t).Client)
+	verifyRequiredRetirementLedger(t, testunit.Open(t))
 }
 
 func TestDynamoLocalRefreshSettingsRequireRetirementLedger(t *testing.T) {

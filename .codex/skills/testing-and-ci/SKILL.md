@@ -12,10 +12,9 @@ adapters and command logic. The dedicated `internal/testdynamo` and
 coverage denominator. A synthetic DynamoDB service response lets unit tests
 exercise storage contracts without the DynamoDB Local process.
 
-Keep synthetic fault-injection tests on a single SDK attempt so they observe
-the scripted outcome. Bulk fixture tests that exercise normal behavior can
-opt in to one SDK retry with `testunit.NewRetrying`. Also exercise bulk
-refresh retirement against DynamoDB Local.
+The synthetic service uses one SDK attempt so fault-injection tests observe
+the scripted outcome. Exercise bulk refresh retirement against both the
+fixture and DynamoDB Local.
 
 Run `make test-e2e` with a numeric loopback `DYNAMODB_TEST_ENDPOINT` and
 synthetic AWS credentials `local` / `local`. It runs the full race-enabled

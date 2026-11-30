@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -26,6 +27,20 @@ type service interface {
 type Client struct {
 	config Config
 	api    service
+}
+
+type dynamoHTTPClient struct{ *http.Client }
+
+func (c dynamoHTTPClient) Do(req *http.Request) (*http.Response, error) {
+	if _, ok := req.Body.(io.WriterTo); ok && req.Body != http.NoBody {
+		// Smithy can close the request body as soon as it receives response
+		// headers. Its WriteTo then returns EOF, which net/http treats as a
+		// write failure when checking for trailing bytes. Ordinary Read
+		// treats EOF as successful exhaustion and keeps the response readable.
+		req = req.Clone(req.Context())
+		req.Body = struct{ io.ReadCloser }{req.Body}
+	}
+	return c.Client.Do(req)
 }
 
 // Open verifies an existing table and constructs a client. The table is
@@ -69,7 +84,7 @@ func Open(ctx context.Context, cfg Config) (*Client, error) {
 		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}
-		o.HTTPClient = httpClient
+		o.HTTPClient = dynamoHTTPClient{httpClient}
 		redirectPolicySet = true
 	})
 	if !redirectPolicySet {

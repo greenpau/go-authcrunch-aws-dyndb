@@ -436,7 +436,7 @@ func TestRefreshReadsFailClosedAcrossSnapshotChanges(t *testing.T) {
 }
 
 func TestRefreshFullRetirementCleansInBoundedBatches(t *testing.T) {
-	verifyFullRetirementCleansInBoundedBatches(t, testunit.NewRetrying(t).Client)
+	verifyFullRetirementCleansInBoundedBatches(t, testunit.Open(t))
 }
 
 func TestDynamoLocalRefreshFullRetirementCleansInBoundedBatches(t *testing.T) {

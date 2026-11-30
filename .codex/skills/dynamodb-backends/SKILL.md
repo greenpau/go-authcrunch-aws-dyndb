@@ -13,6 +13,10 @@ Query cursors advance over sorted records and do not represent a snapshot.
 DynamoDB requests stay on the endpoint selected by the SDK and connector.
 Preserve the SDK's transport settings, including custom CA bundles and
 timeouts, when enforcing the redirect policy.
+Expose SDK request bodies to `net/http` through `io.ReadCloser`. Smithy can
+close a fully sent body after receiving response headers, while Go still
+checks for trailing request bytes. The ordinary `Read` path treats EOF at
+that point as successful completion and allows the response to finish.
 
 Write conditional transactions against the observed revision. An absent
 revision is a create-if-absent condition. Preserve atomic index/count and
